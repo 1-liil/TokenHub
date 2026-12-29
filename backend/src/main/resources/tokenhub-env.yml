@@ -1,0 +1,275 @@
+# Run with --spring.config.name=tokenhub-env and --spring.profiles.active=dev or test.
+spring:
+  datasource:
+    driver-class-name: com.mysql.jdbc.Driver
+    username: ${TOKENHUB_DB_USER}
+    password: ${TOKENHUB_DB_PASSWORD}
+  redis:
+    host: ${TOKENHUB_REDIS_HOST:127.0.0.1}
+    database: 0
+  jackson:
+    default-property-inclusion: non_null
+  # V0.7. Credentials come from the environment; the defaults only make a local
+  # docker-compose style broker work out of the box.
+  #
+  # publisher-confirm-type: correlated
+  #   A confirm without a correlation id cannot be matched to the message that caused it,
+  #   so the dispatcher could not tell which outbox row to mark SENT. "correlated" is what
+  #   makes CorrelationData.getFuture() resolve.
+  #
+  # publisher-returns: true (+ template.mandatory)
+  #   Without these the broker acks messages that match no queue binding and then discards
+  #   them. Confirm alone would report success for a message that was never routed.
+  #
+  # acknowledge-mode: manual
+  #   The consumer acks after its transaction commits (see QuotaGrantListener). Auto-ack
+  #   would ack on method return, which is a different moment.
+  rabbitmq:
+    host: ${TOKENHUB_MQ_HOST:127.0.0.1}
+    port: ${TOKENHUB_MQ_PORT:5672}
+    username: ${TOKENHUB_MQ_USER:guest}
+    password: ${TOKENHUB_MQ_PASSWORD:guest}
+    virtual-host: ${TOKENHUB_MQ_VHOST:/}
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    template:
+      mandatory: true
+    listener:
+      simple:
+        acknowledge-mode: manual
+        prefetch: ${TOKENHUB_MQ_PREFETCH:8}
+        # Never put a rejected message straight back at the head of the queue. Retries go
+        # through a delay queue with a counter; this is the backstop for anything that
+        # escapes that path.
+        default-requeue-rejected: false
+        missing-queues-fatal: false
+server:
+  address: ${SERVER_ADDRESS:127.0.0.1}
+mybatis-plus:
+  type-aliases-package: com.tokenhub.entity
+tokenhub:
+  admin-user-ids: ${TOKENHUB_ADMIN_USER_IDS:}
+  # V0.7 outbox tuning. Values are conservative defaults; a profile that needs a faster
+  # loop (the acceptance suite does, because it asserts on timing) overrides them.
+  outbox:
+    enabled: ${TOKENHUB_OUTBOX_ENABLED:true}
+    # How often the dispatcher looks for due rows. Not zero, and not aggressive: the scan
+    # is an indexed range read, so 1s costs little and keeps the "paid -> granted" latency
+    # dominated by the broker rather than by the poll.
+    poll-interval-ms: ${TOKENHUB_OUTBOX_POLL_MS:1000}
+    initial-delay-ms: ${TOKENHUB_OUTBOX_INITIAL_DELAY_MS:3000}
+    batch-size: ${TOKENHUB_OUTBOX_BATCH:50}
+    # V0.7.2: a tick keeps fetching batches while the table still has due rows, instead of
+    # sleeping a full poll interval after each one. V0.7.1 measured the old behaviour as a
+    # hard ceiling of batch-size/poll-interval = 50 rows/s with the consumer idle 59% of
+    # the time. These two bound one catch-up cycle so the scheduler thread cannot be
+    # monopolised. max-catch-up-ms must stay far below lease-seconds (asserted at startup).
+    max-batches-per-tick: ${TOKENHUB_OUTBOX_MAX_BATCHES:20}
+    max-catch-up-ms: ${TOKENHUB_OUTBOX_MAX_CATCH_UP_MS:2000}
+    # A row claimed by a process that dies mid-publish stays SENDING until this expires.
+    # Too short and a slow publish is duplicated needlessly; too long and a crashed
+    # dispatcher stalls delivery. 30s is several times a healthy publish.
+    lease-seconds: ${TOKENHUB_OUTBOX_LEASE_SECONDS:30}
+    # Publisher retries. Reaching this archives the row as FAILED for a human to inspect.
+    max-attempts: ${TOKENHUB_OUTBOX_MAX_ATTEMPTS:10}
+    confirm-timeout-ms: ${TOKENHUB_OUTBOX_CONFIRM_TIMEOUT_MS:5000}
+    initial-backoff-seconds: ${TOKENHUB_OUTBOX_BACKOFF_INITIAL:2}
+    max-backoff-seconds: ${TOKENHUB_OUTBOX_BACKOFF_MAX:300}
+    # Consumer retries and the delay between them (the retry queue's message TTL).
+    consumer-max-attempts: ${TOKENHUB_OUTBOX_CONSUMER_ATTEMPTS:3}
+    retry-ttl-ms: ${TOKENHUB_MQ_RETRY_TTL_MS:10000}
+    prefetch: ${TOKENHUB_MQ_PREFETCH:8}
+    # V0.7.2: consumers per grant queue. 1 is the V0.6/V0.7 baseline and stays the default,
+    # because more consumers only help if the grant transaction spends time *outside* the
+    # account row lock - which is a measurement, not an assumption. See the V0.7.2 report.
+    consumer-concurrency: ${TOKENHUB_MQ_CONSUMER_CONCURRENCY:1}
+    # Age at which "paid but not granted" stops being normal pipeline latency.
+    stuck-after-seconds: ${TOKENHUB_OUTBOX_STUCK_AFTER:120}
+    # Queue implementation: classic | quorum. Part of the queue's identity, so changing it
+    # requires deleting the queues first (same constraint as retry-ttl-ms). See the V0.7.1
+    # audit for the evaluation: quorum gives replication at the cost of a fsync per message,
+    # which a single-broker acceptance environment cannot exercise.
+    queue-type: ${TOKENHUB_OUTBOX_QUEUE_TYPE:classic}
+    # Delay before handing a message back to the broker when neither the retry queue nor the
+    # DLQ accepted it. Bounds the "DB down, broker up" loop to one attempt per interval.
+    nack-throttle-ms: ${TOKENHUB_OUTBOX_NACK_THROTTLE_MS:2000}
+  settlement:
+    # async (V0.7, default) or sync (V0.6, benchmark only - see TokenSettlement).
+    mode: ${TOKENHUB_SETTLEMENT_MODE:async}
+# T3 / T7: expose exactly two endpoints and nothing else.
+#   health -> lets the acceptance script ask "is the process really up", instead of
+#             sleeping and hoping;
+#   info   -> carries the build stamp (sha / branch / dirty / builtAt) contributed by
+#             com.tokenhub.config.BuildInfo, so a running process can name its commit.
+# beans / env / heapdump / threaddump stay closed: they leak configuration and
+# internals, and no test in this repo needs them.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: never
+  info:
+    env:
+      enabled: false
+---
+spring:
+  profiles: dev
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/tokenhub_dev?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+  redis:
+    port: 6384
+server:
+  port: 18084
+tokenhub:
+  orders:
+    enabled: true
+---
+spring:
+  profiles: test
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/tokenhub_v04_test?useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=1500&socketTimeout=3000
+  redis:
+    port: 6385
+server:
+  port: 18085
+tokenhub:
+  orders:
+    enabled: true
+    pending-min-idle-ms: 1600
+---
+spring:
+  profiles: v05-dev
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/tokenhub_dev?useSSL=false&serverTimezone=Asia/Shanghai
+  redis:
+    port: 6384
+server:
+  port: 18084
+tokenhub:
+  orders:
+    enabled: true
+    domain-v05: true
+---
+spring:
+  profiles: v05-test
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/tokenhub_v05_test?useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=1500&socketTimeout=3000
+  redis:
+    port: 6386
+server:
+  port: 18086
+tokenhub:
+  orders:
+    enabled: true
+    domain-v05: true
+    pending-min-idle-ms: 1600
+---
+# Demo profile for the 8088 site: shares the tokenhub_dev schema and Redis 6384 with v05-dev,
+# so already-published activities and existing orders stay readable after the upgrade.
+spring:
+  profiles: v06-dev
+  datasource:
+    url:  jdbc:mysql://127.0.0.1:3306/tokenhub_dev?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+  redis:
+    port: 6384
+  # The dev/demo environment shares the broker container with the test environment but
+  # NOT the namespace: tokenhub-dev. See scripts/rmq-env-up.sh for why one vhost for
+  # both would be a cross-environment leak rather than a convenience.
+  rabbitmq:
+    port: ${TOKENHUB_MQ_PORT:5673}
+    virtual-host: ${TOKENHUB_MQ_VHOST:tokenhub-dev}
+server:
+  port: 18084
+tokenhub:
+  orders:
+    enabled: true
+    domain-v05: true
+    domain-v06: true
+    mock-settlement: ${TOKENHUB_ENABLE_MOCK:false}
+    # T2 payment timeout. 15 minutes matches the "unpaid order expires" wording on
+    # the activity page. Overridable so the acceptance script can use 2 seconds.
+    pay-timeout-seconds: ${TOKENHUB_PAY_TIMEOUT_SECONDS:900}
+    close-scan-enabled: ${TOKENHUB_CLOSE_SCAN_ENABLED:true}
+---
+spring:
+  profiles: v06-test
+  datasource:
+    # Host and port are injected rather than hardcoded so the acceptance suite can
+    # point at the isolated MySQL container (127.0.0.1:13306, see
+    # scripts/mysql-env-up.sh) without editing this file. The defaults keep the
+    # old behaviour for anyone running against a local server.
+    url: jdbc:mysql://${TOKENHUB_DB_HOST:127.0.0.1}:${TOKENHUB_DB_PORT:3306}/tokenhub_v06_test?useSSL=false&serverTimezone=Asia/Shanghai&connectTimeout=1500&socketTimeout=3000
+  redis:
+    port: 6388
+  rabbitmq:
+    port: ${TOKENHUB_MQ_PORT:5673}
+    virtual-host: ${TOKENHUB_MQ_VHOST:tokenhub}
+server:
+  port: 18088
+tokenhub:
+  orders:
+    enabled: true
+    domain-v05: true
+    domain-v06: true
+    mock-settlement: ${TOKENHUB_ENABLE_MOCK:false}
+    pending-min-idle-ms: 1600
+    # Timeout closing is OFF by default here on purpose: the existing acceptance
+    # suite creates orders and pays them a moment later, and a short timeout would
+    # close them mid-assertion, turning a correct implementation into a flaky test.
+    # The T2 test starts its own process with both variables set explicitly.
+    pay-timeout-seconds: ${TOKENHUB_PAY_TIMEOUT_SECONDS:3600}
+    close-scan-enabled: ${TOKENHUB_CLOSE_SCAN_ENABLED:false}
+---
+# Kubernetes / container runtime profile.
+# Keeps all existing local dev/test profiles untouched while enabling:
+#   - 0.0.0.0 bind + env-injected MySQL/Redis/RabbitMQ service DNS names
+#   - Spring Boot 2.3 graceful shutdown (drains in-flight HTTP, MQ & scheduled tasks)
+#   - Separate K8s liveness & readiness probe groups:
+#       * liveness  -> livenessState only (DB/Redis blips must NOT trigger restart storms)
+#       * readiness -> readinessState + db + redis (deliberately excludes rabbit: with
+#                      Transactional Outbox, payments still commit to MySQL while the
+#                      broker is down and drain once RabbitMQ recovers)
+spring:
+  profiles: k8s
+  datasource:
+    url: jdbc:mysql://${TOKENHUB_DB_HOST:mysql}:${TOKENHUB_DB_PORT:3306}/${TOKENHUB_DB_NAME:tokenhub}?useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&connectTimeout=3000&socketTimeout=10000
+  redis:
+    host: ${TOKENHUB_REDIS_HOST:redis}
+    port: ${TOKENHUB_REDIS_PORT:6379}
+    password: ${TOKENHUB_REDIS_PASSWORD:}
+  rabbitmq:
+    host: ${TOKENHUB_MQ_HOST:rabbitmq}
+    port: ${TOKENHUB_MQ_PORT:5672}
+    virtual-host: ${TOKENHUB_MQ_VHOST:tokenhub}
+  lifecycle:
+    timeout-per-shutdown-phase: 20s
+  task:
+    scheduling:
+      shutdown:
+        await-termination: true
+        await-termination-period: 15s
+server:
+  address: ${SERVER_ADDRESS:0.0.0.0}
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+management:
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState,db,redis
+tokenhub:
+  orders:
+    enabled: true
+    domain-v05: true
+    domain-v06: true
+    mock-settlement: ${TOKENHUB_ENABLE_MOCK:true}
+    pay-timeout-seconds: ${TOKENHUB_PAY_TIMEOUT_SECONDS:900}
+    close-scan-enabled: ${TOKENHUB_CLOSE_SCAN_ENABLED:true}

@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>个人中心 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-app" v-cloak>
+  <th-sidebar active="profile"></th-sidebar>
+
+  <div class="th-main">
+    <th-topbar title="个人中心" desc="账户资料与登录状态">
+      <el-button size="small" style="margin-left: 0" @click="go('/account.html')">额度账户</el-button>
+    </th-topbar>
+
+    <div class="th-content">
+
+      <div class="th-grid th-grid--sidebar">
+
+        <!-- 账户卡片 -->
+        <div class="th-card">
+          <div class="th-card__body" v-loading="loading">
+            <div class="th-row th-gap-16">
+              <img
+                class="th-avatar"
+                style="width: 64px; height: 64px"
+                :src="avatar"
+                alt="">
+              <div style="min-width: 0">
+                <div style="font-size: 18px; font-weight: 600">{{ user.nickName || "--" }}</div>
+                <div class="th-tiny th-muted" style="margin-top: 4px">
+                  TokenHub 账户 · ID {{ user.id || "--" }}
+                </div>
+              </div>
+            </div>
+
+            <div class="th-divider"></div>
+
+            <div class="th-kv">
+              <div class="th-kv__k">用户 ID</div>
+              <div class="th-kv__v">{{ user.id || "--" }}</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">登录方式</div>
+              <div class="th-kv__v">手机验证码</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">账号状态</div>
+              <div class="th-kv__v"><span class="th-tag-live">正常</span></div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">登录态</div>
+              <div class="th-kv__v">浏览器会话内有效</div>
+            </div>
+
+            <div class="th-mt-16">
+              <el-button type="danger" plain style="margin-left: 0" :loading="loggingOut" @click="logout">
+                退出登录
+              </el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 资料 -->
+        <div class="th-card">
+          <div class="th-card__head">
+            <div class="th-card__title">账户资料</div>
+            <span class="th-tag-muted">只读</span>
+          </div>
+          <div class="th-card__body">
+            <div class="th-kv">
+              <div class="th-kv__k">城市</div>
+              <div class="th-kv__v">{{ info.city || "未设置" }}</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">性别</div>
+              <div class="th-kv__v">{{ genderText }}</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">生日</div>
+              <div class="th-kv__v">{{ info.birthday || "未设置" }}</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">个人介绍</div>
+              <div class="th-kv__v">{{ info.introduce || "未设置" }}</div>
+            </div>
+
+            <div class="th-mt-16 th-tiny th-muted" style="line-height: 1.8">
+              资料编辑与保存接口尚未实现，本页仅展示后端返回的只读资料。
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="th-mt-16">
+        <th-notice>
+          服务端登出接口 <code>POST /user/logout</code> 目前返回「功能未完成」，
+          退出登录会请求服务端撤销当前会话；如服务不可达，浏览器仍会清除本地登录状态。
+        </th-notice>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script src="./js/layout.js"></script>
+<script>
+  const api = window.TokenHubApi;
+  const THU = window.TokenHubUtil;
+
+  new Vue({
+    el: "#app",
+    data: function () {
+      return {
+        user: {},
+        info: {},
+        loading: false,
+        loggingOut: false
+      };
+    },
+    computed: {
+      avatar: function () {
+        return this.user.icon || window.TokenHub.defaultAvatar;
+      },
+      genderText: function () {
+        if (this.info.gender === true) return "女";
+        if (this.info.gender === false) return "男";
+        return "未设置";
+      }
+    },
+    created: function () {
+      if (!window.TokenHub.guard()) return;
+      this.loadUser();
+    },
+    methods: {
+      loadUser: function () {
+        var self = this;
+        this.loading = true;
+        api.getUser()
+          .then(function (user) {
+            self.user = user || {};
+            if (self.user.id) {
+              self.loadInfo(self.user.id);
+            }
+          })
+          .catch(function (err) {
+            window.TokenHub.toast(self, err);
+          })
+          .then(function () {
+            self.loading = false;
+          });
+      },
+
+      loadInfo: function (userId) {
+        var self = this;
+        api.getUserInfo(userId)
+          .then(function (info) {
+            self.info = info || {};
+            try {
+              sessionStorage.setItem("userInfo", JSON.stringify(self.info));
+            } catch (e) {
+              /* 忽略隐私模式写入失败 */
+            }
+          })
+          .catch(function () {
+            self.info = {};
+          });
+      },
+
+      logout: function () {
+        var self = this;
+        this.$confirm("退出后需要重新登录，确认退出？", "退出登录", {
+          confirmButtonText: "退出",
+          cancelButtonText: "取消",
+          type: "warning"
+        })
+          .then(function () {
+            self.loggingOut = true;
+            // 请求失败时仍清理本地登录态，但不宣称服务端已撤销。
+            api.logout()
+              .catch(function () {
+                return null;
+              })
+              .then(function () {
+                sessionStorage.removeItem("token");
+                sessionStorage.removeItem("userInfo");
+                THU.clearLastOrder();
+                window.location.replace("/login.html");
+              });
+          })
+          .catch(function () {
+            /* 取消退出 */
+          });
+      },
+
+      go: function (path) {
+        window.location.href = path;
+      }
+    }
+  });
+</script>
+</body>
+</html>

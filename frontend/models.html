@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模型广场 · TokenHub</title><link rel="stylesheet" href="./css/element.css"><link rel="stylesheet" href="./css/app.css"></head>
+<body><div id="app" class="th-app" v-cloak><th-sidebar active="models"></th-sidebar><main class="th-main">
+<th-topbar title="模型广场" desc="浏览模型、服务商及适用的推理额度套餐"></th-topbar>
+<div class="th-content">
+  <div class="th-card th-mt-16"><div class="th-card__body th-row th-gap-8">
+    <el-select v-model="provider" clearable placeholder="全部服务商" @change="load(1)"><el-option v-for="p in providers" :key="p.id" :label="p.name" :value="p.id"></el-option></el-select>
+    <el-input v-model="query" placeholder="搜索模型标识、名称或用途" maxlength="100" @keyup.enter.native="load(1)"></el-input>
+    <el-button type="primary" @click="load(1)">搜索</el-button>
+  </div></div>
+  <p v-if="error" role="alert">{{ error }}</p>
+  <div class="th-grid th-grid--3 th-mt-16" v-loading="loading">
+    <article class="th-card" v-for="m in models" :key="m.id"><div class="th-card__body">
+      <div class="th-card__title">{{ m.name }}</div><p>{{ m.providerName }} · <code>{{ m.modelKey }}</code></p>
+      <p>{{ m.purpose }}</p><p>{{ m.packageCount }} 个上架套餐</p>
+      <a class="th-link" :href="'/package-detail.html?id='+m.id">查看额度套餐</a>
+    </div></article>
+  </div>
+  <th-empty v-if="!loading && !error && !models.length" title="未找到模型"></th-empty>
+  <el-pagination class="th-mt-16" v-if="total > 12" :current-page="page" :page-size="12" :total="total" layout="prev,pager,next" @current-change="load"></el-pagination>
+</div></main></div>
+<script src="./js/vue.js"></script><script src="./js/axios.min.js"></script><script src="./js/element.js"></script><script src="./js/common.js"></script><script src="./js/api.js"></script><script src="./js/layout.js"></script><script src="./js/catalog.js"></script>
+<script>
+new Vue({el:'#app',data:function(){return {query:'',provider:'',providers:[],models:[],total:0,page:1,error:'',loading:false,serial:0};},
+created:function(){var vm=this;if(!window.TokenHub.guard())return; window.TokenCatalog.providers().then(function(p){vm.providers=p;}).catch(function(){});this.load(1);},
+methods:{load:function(page){var vm=this,id=++this.serial;this.page=page;this.loading=true;this.error='';
+window.TokenCatalog.models(this.query,this.provider,page).then(function(data){if(vm.serial!==id)return;vm.models=data.items;vm.total=data.total;}).catch(function(e){if(vm.serial===id){vm.models=[];vm.total=0;vm.error=e.message||String(e);}}).then(function(){if(vm.serial===id)vm.loading=false;});}}});
+</script></body></html>

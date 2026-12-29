@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>额度套餐 · TokenHub</title><link rel="stylesheet" href="./css/element.css"><link rel="stylesheet" href="./css/app.css"></head>
+<body><div id="app" class="th-app" v-cloak><th-sidebar active="models"></th-sidebar><main class="th-main">
+<th-topbar title="额度套餐" desc="模型能力、额度 SKU 与适用活动"></th-topbar>
+<div class="th-content">
+  <p v-if="error" role="alert">{{ error }}</p>
+  <div class="th-card th-mt-16" v-if="model"><div class="th-card__body"><h2>{{ model.name }}</h2><p>{{ model.providerName }} · {{ model.modelKey }}</p><p>{{ model.purpose }}</p></div></div>
+  <th-notice class="th-mt-16">价格为演示标价，不是官方价格。普通购买、支付和额度发放尚未接入。</th-notice>
+  <h2>额度套餐</h2>
+  <div class="th-grid th-grid--3"><article class="th-card" v-for="p in packages" :key="p.id"><div class="th-card__body">
+    <div class="th-card__title">{{ p.name }}</div><p>{{ p.sku }} · {{ p.tokenCount.toLocaleString() }} Token</p><p>适用 {{ p.modelKey }}</p><strong>{{ money(p.priceCents) }}</strong>
+  </div></article></div>
+  <th-empty v-if="!packages.length && !error" title="暂无上架套餐"></th-empty>
+  <h2>限量活动</h2>
+  <p v-if="receipt" role="status">{{ stateLabel(receipt.status) }} · 订单号 {{ receipt.id }} <a href="/orders.html">查看订单</a></p>
+  <div class="th-grid th-grid--3"><article class="th-card" v-for="a in activities" :key="a.id"><div class="th-card__body">
+    <div class="th-card__title">{{ a.title }}</div><p>{{ a.packageName }} · {{ a.tokenCount.toLocaleString() }} Token</p><p>{{ money(a.priceCents) }} · 库存 {{ a.stock == null ? '--' : a.stock }}</p>
+    <p>{{ time(a.beginTime) }} 至 {{ time(a.endTime) }}</p><el-button :disabled="!canOrder(a)" type="primary" size="small" @click="buy(a)">{{ activityLabel(a) }}</el-button>
+  </div></article></div>
+  <th-empty v-if="!activities.length && !error" title="暂无发布活动"></th-empty>
+</div></main></div>
+<script src="./js/vue.js"></script><script src="./js/axios.min.js"></script><script src="./js/element.js"></script><script src="./js/common.js"></script><script src="./js/api.js"></script><script src="./js/layout.js"></script><script src="./js/catalog.js"></script>
+<script>
+new Vue({el:'#app',mixins:[window.TokenActivityMixin],data:function(){return{id:window.TokenHubUtil.param('id'),model:null,packages:[],activities:[],error:''};},
+created:function(){var vm=this;if(!window.TokenHub.guard())return;if(!/^[1-9][0-9]*$/.test(this.id)){this.error='模型编号无效';return;}
+Promise.all([window.TokenCatalog.model(this.id).then(function(v){vm.model=v;}),window.TokenCatalog.packages(this.id).then(function(v){vm.packages=v;}),this.reloadActivities()]).catch(function(e){vm.error=e.message||String(e);});},
+methods:{time:window.TokenHubUtil.date,reloadActivities:function(){var vm=this;return window.TokenCatalog.activities(this.id).then(function(v){vm.activities=v;vm.syncClock(v);});}}});
+</script></body></html>

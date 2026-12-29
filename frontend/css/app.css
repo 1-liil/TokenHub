@@ -1,0 +1,1120 @@
+/* ==========================================================================
+   TokenHub - 统一设计系统
+   仅被 TokenHub 新页面引入，不影响 legacy 页面（shop-list / info 等）
+   命名约定：所有布局与业务类以 th- 前缀，Element 覆盖限定在 .th-app 内
+   ========================================================================== */
+
+:root {
+  --th-primary: #2563eb;
+  --th-primary-hover: #1d4ed8;
+  --th-primary-soft: #eff6ff;
+  --th-primary-border: #bfdbfe;
+
+  --th-bg: #f5f7fa;
+  --th-surface: #ffffff;
+  --th-border: #e5e7eb;
+  --th-border-soft: #f1f5f9;
+
+  --th-text: #111827;
+  --th-text-2: #6b7280;
+  --th-text-3: #9ca3af;
+
+  --th-success: #16a34a;
+  --th-warning: #d97706;
+  --th-danger: #dc2626;
+
+  --th-radius: 8px;
+  --th-radius-sm: 6px;
+  --th-sidebar-w: 232px;
+  --th-topbar-h: 64px;
+  --th-shadow: 0 1px 2px rgba(16, 24, 40, 0.04);
+}
+
+body {
+  margin: 0;
+}
+
+[v-cloak] {
+  display: none !important;
+}
+
+.th-app,
+.th-login {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Helvetica Neue", Arial, sans-serif;
+  color: var(--th-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.th-app *,
+.th-app *::before,
+.th-app *::after,
+.th-login *,
+.th-login *::before,
+.th-login *::after {
+  box-sizing: border-box;
+}
+
+/* --------------------------------------------------------------------------
+   1. 骨架布局
+   -------------------------------------------------------------------------- */
+
+.th-app {
+  display: flex;
+  min-height: 100vh;
+  background: var(--th-bg);
+}
+
+.th-main {
+  flex: 1;
+  min-width: 0;
+  margin-left: var(--th-sidebar-w);
+  display: flex;
+  flex-direction: column;
+}
+
+.th-content {
+  flex: 1;
+  width: 100%;
+  max-width: 1360px;
+  margin: 0 auto;
+  padding: 24px;
+}
+
+/* --------------------------------------------------------------------------
+   2. 侧边导航
+   -------------------------------------------------------------------------- */
+
+.th-sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--th-sidebar-w);
+  display: flex;
+  flex-direction: column;
+  background: var(--th-surface);
+  border-right: 1px solid var(--th-border);
+  z-index: 20;
+}
+
+.th-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--th-topbar-h);
+  padding: 0 18px;
+  border-bottom: 1px solid var(--th-border);
+  flex: none;
+}
+
+.th-brand__logo {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--th-radius-sm);
+  background: var(--th-primary);
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: -0.4px;
+  flex: none;
+}
+
+.th-brand__name {
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.25;
+  letter-spacing: -0.2px;
+}
+
+.th-brand__desc {
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--th-text-3);
+  white-space: nowrap;
+}
+
+.th-nav {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px;
+}
+
+.th-nav__label {
+  padding: 8px 10px 6px;
+  font-size: 11px;
+  color: var(--th-text-3);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+
+.th-nav__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 10px;
+  margin-bottom: 2px;
+  border-radius: var(--th-radius-sm);
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s;
+  white-space: nowrap;
+}
+
+.th-nav__item i {
+  font-size: 16px;
+  color: var(--th-text-2);
+  flex: none;
+}
+
+.th-nav__item:hover {
+  background: #f3f4f6;
+  color: var(--th-text);
+}
+
+.th-nav__item.is-active {
+  background: var(--th-primary-soft);
+  color: var(--th-primary);
+  font-weight: 500;
+}
+
+.th-nav__item.is-active i {
+  color: var(--th-primary);
+}
+
+.th-sidebar__foot {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border-top: 1px solid var(--th-border);
+  cursor: pointer;
+}
+
+.th-sidebar__foot:hover {
+  background: #f9fafb;
+}
+
+.th-avatar {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--th-border-soft);
+  flex: none;
+}
+
+.th-user {
+  min-width: 0;
+}
+
+.th-user__name {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.th-user__id {
+  font-size: 11px;
+  color: var(--th-text-3);
+  line-height: 1.4;
+}
+
+/* --------------------------------------------------------------------------
+   3. 顶部栏
+   -------------------------------------------------------------------------- */
+
+.th-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 15;
+  height: var(--th-topbar-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 0 24px;
+  background: var(--th-surface);
+  border-bottom: 1px solid var(--th-border);
+  flex: none;
+}
+
+.th-topbar__title {
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  line-height: 1.3;
+}
+
+.th-topbar__desc {
+  font-size: 12px;
+  color: var(--th-text-2);
+  margin-top: 2px;
+  line-height: 1.4;
+}
+
+.th-topbar__right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+}
+
+/* --------------------------------------------------------------------------
+   4. 卡片 / 统计 / 栅格
+   -------------------------------------------------------------------------- */
+
+.th-card {
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  box-shadow: var(--th-shadow);
+}
+
+.th-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--th-border);
+}
+
+.th-card__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.th-card__body {
+  padding: 20px;
+}
+
+.th-card__body--tight {
+  padding: 12px 20px;
+}
+
+.th-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.th-grid--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.th-grid--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.th-grid--2 {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.th-grid--sidebar {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  align-items: start;
+}
+
+.th-stat {
+  padding: 18px 20px;
+}
+
+.th-stat__label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--th-text-2);
+}
+
+.th-stat__value {
+  margin-top: 10px;
+  font-size: 28px;
+  font-weight: 600;
+  letter-spacing: -0.6px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.th-stat__value.is-empty {
+  color: var(--th-text-3);
+}
+
+.th-stat__foot {
+  margin-top: 8px;
+  font-size: 12px;
+  color: var(--th-text-3);
+}
+
+/* --------------------------------------------------------------------------
+   5. 通用工具类
+   -------------------------------------------------------------------------- */
+
+.th-muted {
+  color: var(--th-text-2);
+}
+
+.th-tiny {
+  font-size: 12px;
+}
+
+.th-row {
+  display: flex;
+  align-items: center;
+}
+
+.th-between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.th-gap-8 {
+  gap: 8px;
+}
+
+.th-gap-12 {
+  gap: 12px;
+}
+
+.th-gap-16 {
+  gap: 16px;
+}
+
+.th-mt-12 {
+  margin-top: 12px;
+}
+
+.th-mt-16 {
+  margin-top: 16px;
+}
+
+.th-mt-24 {
+  margin-top: 24px;
+}
+
+.th-mb-16 {
+  margin-bottom: 16px;
+}
+
+.th-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.th-section-title {
+  font-size: 15px;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.th-link {
+  color: var(--th-primary);
+  cursor: pointer;
+}
+
+.th-link:hover {
+  color: var(--th-primary-hover);
+}
+
+.th-divider {
+  height: 1px;
+  background: var(--th-border-soft);
+  margin: 16px 0;
+}
+
+/* 状态标签 */
+.th-tag-note,
+.th-tag-live,
+.th-tag-muted {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  border: 1px solid transparent;
+}
+
+.th-tag-note {
+  background: #fffbeb;
+  color: #92400e;
+  border-color: #fde68a;
+}
+
+.th-tag-live {
+  background: #ecfdf5;
+  color: #047857;
+  border-color: #a7f3d0;
+}
+
+.th-tag-muted {
+  background: #f3f4f6;
+  color: var(--th-text-2);
+  border-color: var(--th-border);
+}
+
+/* 数据来源提示 */
+.th-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius-sm);
+  background: #f8fafc;
+  color: var(--th-text-2);
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.th-notice i {
+  color: var(--th-text-3);
+  margin-top: 2px;
+  flex: none;
+}
+
+/* 空状态 */
+.th-empty {
+  padding: 56px 20px;
+  text-align: center;
+}
+
+.th-empty i {
+  font-size: 36px;
+  color: #d1d5db;
+}
+
+.th-empty__title {
+  margin-top: 12px;
+  font-size: 14px;
+  color: var(--th-text);
+}
+
+.th-empty__desc {
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--th-text-3);
+  line-height: 1.7;
+}
+
+.th-empty__action {
+  margin-top: 16px;
+}
+
+/* 键值行 */
+.th-kv {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--th-border-soft);
+  font-size: 13px;
+}
+
+.th-kv:last-child {
+  border-bottom: 0;
+}
+
+.th-kv__k {
+  color: var(--th-text-2);
+  flex: none;
+}
+
+.th-kv__v {
+  color: var(--th-text);
+  text-align: right;
+  word-break: break-all;
+}
+
+/* --------------------------------------------------------------------------
+   6. 模型卡片
+   -------------------------------------------------------------------------- */
+
+.th-model {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 18px;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.th-model:hover {
+  border-color: var(--th-primary-border);
+  box-shadow: 0 4px 12px rgba(37, 99, 235, 0.08);
+}
+
+.th-model__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.th-model__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--th-radius-sm);
+  background: var(--th-primary-soft);
+  color: var(--th-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex: none;
+  overflow: hidden;
+}
+
+.th-model__icon img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+}
+
+.th-model__name {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+  word-break: break-all;
+}
+
+.th-model__vendor {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--th-text-3);
+}
+
+.th-model__desc {
+  margin-top: 12px;
+  min-height: 40px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--th-text-2);
+}
+
+.th-model__meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--th-border-soft);
+  font-size: 12px;
+  color: var(--th-text-2);
+}
+
+.th-model__meta b {
+  color: var(--th-text);
+  font-weight: 600;
+}
+
+/* --------------------------------------------------------------------------
+   7. 套餐卡片
+   -------------------------------------------------------------------------- */
+
+.th-pkg {
+  display: flex;
+  gap: 20px;
+  padding: 18px;
+  border: 1px solid var(--th-border);
+  border-radius: var(--th-radius);
+  background: var(--th-surface);
+}
+
+.th-pkg + .th-pkg {
+  margin-top: 12px;
+}
+
+.th-pkg__main {
+  flex: 1;
+  min-width: 0;
+}
+
+.th-pkg__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.th-pkg__sub {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--th-text-3);
+}
+
+.th-pkg__rules {
+  margin-top: 12px;
+  font-size: 12px;
+  line-height: 1.8;
+  color: var(--th-text-2);
+}
+
+.th-pkg__side {
+  width: 190px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  padding-left: 20px;
+  border-left: 1px dashed var(--th-border);
+  text-align: center;
+}
+
+.th-pkg__price {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.5px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.th-pkg__price small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--th-text-2);
+}
+
+.th-pkg__stock {
+  font-size: 12px;
+  color: var(--th-text-2);
+}
+
+.th-pkg__stock b {
+  color: var(--th-danger);
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+.th-pkg__time {
+  font-size: 11px;
+  color: var(--th-text-3);
+  line-height: 1.5;
+}
+
+.th-pkg.is-disabled {
+  opacity: 0.7;
+}
+
+/* 详情页头部 */
+.th-hero {
+  display: flex;
+  align-items: flex-start;
+  gap: 20px;
+  padding: 24px;
+}
+
+.th-hero__icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  background: var(--th-primary-soft);
+  color: var(--th-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  flex: none;
+  overflow: hidden;
+}
+
+.th-hero__icon img {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+
+.th-hero__title {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+  line-height: 1.3;
+}
+
+.th-hero__meta {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: var(--th-text-2);
+}
+
+/* --------------------------------------------------------------------------
+   8. 登录页
+   -------------------------------------------------------------------------- */
+
+.th-login {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: var(--th-bg);
+}
+
+.th-login__card {
+  display: flex;
+  width: 100%;
+  max-width: 900px;
+  min-height: 520px;
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.06);
+}
+
+.th-login__aside {
+  width: 44%;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  padding: 40px;
+  background: #f8fafc;
+  border-right: 1px solid var(--th-border);
+}
+
+.th-login__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.th-login__points {
+  margin: auto 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.th-login__points li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--th-text-2);
+}
+
+.th-login__points i {
+  margin-top: 3px;
+  color: var(--th-primary);
+  flex: none;
+}
+
+.th-login__form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 48px;
+}
+
+.th-login__title {
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+
+.th-login__subtitle {
+  margin-top: 8px;
+  font-size: 13px;
+  color: var(--th-text-2);
+}
+
+.th-login__field {
+  margin-top: 20px;
+}
+
+.th-login__field .el-input__inner {
+  height: 42px;
+  line-height: 42px;
+  border-radius: var(--th-radius-sm);
+}
+
+.th-login__row {
+  display: flex;
+  gap: 10px;
+}
+
+.th-login__row .el-input {
+  flex: 1;
+}
+
+.th-login__row .el-button {
+  width: 120px;
+  flex: none;
+}
+
+.th-login__submit {
+  width: 100%;
+  height: 42px;
+  margin-top: 24px;
+  font-size: 14px;
+}
+
+.th-login__agree {
+  margin-top: 16px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--th-text-2);
+}
+
+.th-login__agree .el-checkbox__label {
+  font-size: 12px;
+  color: var(--th-text-2);
+  line-height: 1.6;
+  white-space: normal;
+}
+
+.th-login__foot {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--th-border-soft);
+  font-size: 12px;
+  color: var(--th-text-3);
+  line-height: 1.7;
+}
+
+/* --------------------------------------------------------------------------
+   9. Element UI 覆盖（仅新页面内生效）
+   -------------------------------------------------------------------------- */
+
+.th-app .el-button--primary {
+  background-color: var(--th-primary);
+  border-color: var(--th-primary);
+}
+
+.th-app .el-button--primary:hover,
+.th-app .el-button--primary:focus {
+  background-color: var(--th-primary-hover);
+  border-color: var(--th-primary-hover);
+}
+
+.th-login .el-button--primary {
+  background-color: var(--th-primary);
+  border-color: var(--th-primary);
+}
+
+.th-login .el-button--primary:hover,
+.th-login .el-button--primary:focus {
+  background-color: var(--th-primary-hover);
+  border-color: var(--th-primary-hover);
+}
+
+.th-app .el-input__inner:focus,
+.th-app .el-textarea__inner:focus,
+.th-login .el-input__inner:focus {
+  border-color: var(--th-primary);
+}
+
+.th-app .el-tabs__item.is-active {
+  color: var(--th-primary);
+}
+
+.th-app .el-tabs__item:hover {
+  color: var(--th-primary);
+}
+
+.th-app .el-tabs__active-bar {
+  background-color: var(--th-primary);
+}
+
+.th-app .el-table {
+  font-size: 13px;
+  color: var(--th-text);
+}
+
+.th-app .el-table th {
+  background: #f9fafb !important;
+  color: var(--th-text-2);
+  font-weight: 500;
+}
+
+.th-app .el-table th,
+.th-app .el-table td {
+  padding: 11px 0;
+}
+
+.th-app .el-table::before {
+  background-color: var(--th-border);
+}
+
+.th-app .el-select .el-input__inner:focus {
+  border-color: var(--th-primary);
+}
+
+.th-app .el-pagination.is-background .el-pager li:not(.disabled).active {
+  background-color: var(--th-primary);
+}
+
+/* 当前 element.css 是 #FF6633 定制主题，以下把常用控件的主题色统一为 TokenHub 蓝 */
+.th-app .el-checkbox__input.is-checked .el-checkbox__inner,
+.th-app .el-checkbox__input.is-indeterminate .el-checkbox__inner,
+.th-login .el-checkbox__input.is-checked .el-checkbox__inner,
+.th-login .el-checkbox__input.is-indeterminate .el-checkbox__inner {
+  background-color: var(--th-primary);
+  border-color: var(--th-primary);
+}
+
+.th-app .el-checkbox__input.is-checked + .el-checkbox__label,
+.th-login .el-checkbox__input.is-checked + .el-checkbox__label {
+  color: var(--th-text-2);
+}
+
+.th-app .el-checkbox__inner:hover,
+.th-login .el-checkbox__inner:hover,
+.th-app .el-checkbox__input.is-focus .el-checkbox__inner,
+.th-login .el-checkbox__input.is-focus .el-checkbox__inner {
+  border-color: var(--th-primary);
+}
+
+.th-app .el-radio__input.is-checked .el-radio__inner {
+  border-color: var(--th-primary);
+  background: var(--th-primary);
+}
+
+.th-app .el-radio__input.is-checked + .el-radio__label {
+  color: var(--th-text);
+}
+
+.th-app .el-switch.is-checked .el-switch__core {
+  border-color: var(--th-primary);
+  background-color: var(--th-primary);
+}
+
+.th-app .el-select-dropdown__item.selected {
+  color: var(--th-primary);
+}
+
+.th-app .el-select .el-input.is-focus .el-input__inner,
+.th-app .el-select .el-input__inner:focus {
+  border-color: var(--th-primary);
+}
+
+.th-app .el-button--text {
+  color: var(--th-primary);
+}
+
+.th-app .el-button--text:hover,
+.th-app .el-button--text:focus {
+  color: var(--th-primary-hover);
+}
+
+.th-app .el-button--default:hover,
+.th-app .el-button--default:focus,
+.th-login .el-button--default:hover,
+.th-login .el-button--default:focus {
+  color: var(--th-primary);
+  border-color: var(--th-primary-border);
+  background-color: var(--th-primary-soft);
+}
+
+.th-app .el-loading-spinner .path {
+  stroke: var(--th-primary);
+}
+
+/* --------------------------------------------------------------------------
+   10. 响应式：笔记本与窄屏
+   -------------------------------------------------------------------------- */
+
+@media (max-width: 1280px) {
+  .th-grid--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 1100px) {
+  .th-grid--3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .th-grid--sidebar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --th-sidebar-w: 64px;
+  }
+
+  .th-brand {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .th-brand__text,
+  .th-nav__label,
+  .th-nav__item span,
+  .th-user {
+    display: none;
+  }
+
+  .th-nav__item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .th-sidebar__foot {
+    justify-content: center;
+    padding: 12px 0;
+  }
+
+  .th-content {
+    padding: 16px;
+  }
+
+  .th-topbar {
+    padding: 0 16px;
+  }
+}
+
+@media (max-width: 860px) {
+  .th-login__aside {
+    display: none;
+  }
+
+  .th-login__card {
+    max-width: 420px;
+    min-height: 0;
+  }
+
+  .th-login__form {
+    padding: 36px 28px;
+  }
+
+  .th-grid--2,
+  .th-grid--4 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .th-pkg {
+    flex-direction: column;
+  }
+
+  .th-pkg__side {
+    width: auto;
+    padding-left: 0;
+    padding-top: 14px;
+    border-left: 0;
+    border-top: 1px dashed var(--th-border);
+  }
+}

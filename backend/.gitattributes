@@ -1,0 +1,35 @@
+# Line-ending policy.
+#
+# Why this file exists: core.autocrlf=true is set on this machine, so a plain
+# commit checkouts scripts/*.sh with CRLF. Bash then fails with
+#   "$'\r': command not found" / "syntax error near unexpected token `$'\r''"
+# which is confusing because the file looks fine in an editor.
+# Shell scripts MUST stay LF in the working tree, so they are pinned here.
+
+* text=auto
+
+*.sh            text eol=lf
+*.bash          text eol=lf
+*.py            text eol=lf
+*.lua           text eol=lf
+*.sql           text eol=lf
+*.yml           text eol=lf
+*.yaml          text eol=lf
+*.properties    text eol=lf
+*.md            text eol=lf
+# Test evidence logs: pinned so a Windows checkout does not rewrite them and
+# make every evidence directory look "modified" in git status.
+*.log           text eol=lf
+*.txt           text eol=lf
+
+# Windows launchers keep CRLF (cmd.exe is happier with it).
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+*.ps1           text eol=crlf
+
+# Binary — never touch.
+*.jar           binary
+*.png           binary
+*.jpg           binary
+*.gif           binary
+*.zip           binary

@@ -1,0 +1,176 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>2.3.12.RELEASE</version>
+        <relativePath/> <!-- lookup parent from repository -->
+    </parent>
+    <groupId>com.tokenhub</groupId>
+    <artifactId>tokenhub-backend</artifactId>
+    <version>0.0.1-SNAPSHOT</version>
+    <name>tokenhub-backend</name>
+    <description>TokenHub — High-Concurrency AI Token Package Trading &amp; Quota Settlement Platform</description>
+    <properties>
+        <java.version>1.8</java.version>
+        <!--
+          Build stamp (T3). scripts/build.sh overrides these on the command line:
+              mvn package -Dgit.sha=2b70d58 -Dgit.dirty=0 -Dbuild.time=...
+          The defaults exist so that a plain `mvn package` (IDEA, or someone who
+          forgot the script) still builds, but the artifact then says "unknown"
+          instead of pretending to be traceable.
+        -->
+        <git.sha>unknown</git.sha>
+        <git.branch>unknown</git.branch>
+        <git.dirty>-1</git.dirty>
+        <build.time>unknown</build.time>
+    </properties>
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.data</groupId>
+                    <artifactId>spring-data-redis</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>io.lettuce</groupId>
+                    <artifactId>lettuce-core</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.data</groupId>
+            <artifactId>spring-data-redis</artifactId>
+            <version>2.6.2</version>
+        </dependency>
+        <dependency>
+            <groupId>io.lettuce</groupId>
+            <artifactId>lettuce-core</artifactId>
+            <version>6.1.6.RELEASE</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-pool2</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>mysql</groupId>
+            <artifactId>mysql-connector-java</artifactId>
+            <scope>runtime</scope>
+            <version>5.1.47</version>
+        </dependency>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.baomidou</groupId>
+            <artifactId>mybatis-plus-boot-starter</artifactId>
+            <version>3.4.3</version>
+        </dependency>
+        <!--hutool-->
+        <!-- Spring AOP -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>cn.hutool</groupId>
+            <artifactId>hutool-all</artifactId>
+            <version>5.7.17</version>
+        </dependency>
+        <dependency>
+            <groupId>org.aspectj</groupId>
+            <artifactId>aspectjweaver</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.redisson</groupId>
+            <artifactId>redisson</artifactId>
+            <version>3.13.6</version>
+        </dependency>
+        <!--
+          Actuator (T3 / T7).
+          T3 uses it to answer "which commit is this process running?" at runtime,
+          via /actuator/info. T7 (健康检查与指标) will build on the same endpoint set,
+          so this is not a dependency added only to print a hash.
+          Deliberately NOT using git-commit-id-plugin: the build machine has no
+          access to the plugin repository, and maven resource filtering gives the
+          same result with zero extra plugins (see <resources> below).
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-actuator</artifactId>
+        </dependency>
+        <!--
+          V0.7 RabbitMQ + Transactional Outbox.
+          Scope is deliberately narrow: RabbitMQ carries exactly one thing, the
+          "quota grant requested" event that follows a successful payment. The
+          seckill path keeps using Redis Stream - replacing a working, tested
+          Stream consumer with a broker is not an improvement, it is churn.
+          Preferring the starter over a raw amqp-client keeps Boot's connection
+          factory, health indicator and listener container autoconfiguration, all
+          of which are needed to satisfy publisher confirms and manual ack.
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-amqp</artifactId>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <!--
+          Two resource roots over the same directory, so exactly one file is filtered:
+            - everything else is copied byte-for-byte (no ${} / @@ surprises)
+            - build-info.properties gets @git.sha@ & co. replaced
+          Declaring <resources> replaces the parent's default set; that default only
+          additionally filtered application*.yml/properties, which this project does
+          not use (config file is tokenhub-env.yml, selected via the spring.config.name
+          startup option).
+        -->
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>false</filtering>
+                <excludes>
+                    <exclude>build-info.properties</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <filtering>true</filtering>
+                <includes>
+                    <include>build-info.properties</include>
+                </includes>
+            </resource>
+        </resources>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <configuration>
+                    <excludes>
+                        <exclude>
+                            <groupId>org.projectlombok</groupId>
+                            <artifactId>lombok</artifactId>
+                        </exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

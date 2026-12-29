@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-login" v-cloak>
+  <div class="th-login__card">
+
+    <!-- 品牌说明 -->
+    <aside class="th-login__aside">
+      <div class="th-login__brand">
+        <div class="th-brand__logo">TH</div>
+        <div>
+          <div class="th-brand__name">TokenHub</div>
+          <div class="th-brand__desc">AI Model API Platform</div>
+        </div>
+      </div>
+
+      <div style="margin-top: 48px">
+        <div style="font-size: 20px; font-weight: 600; line-height: 1.5; letter-spacing: -0.3px">
+          统一管理模型服务<br>与推理额度
+        </div>
+        <div class="th-muted th-tiny" style="margin-top: 10px; line-height: 1.8">
+          面向大模型平台的额度交易控制台
+        </div>
+      </div>
+
+      <ul class="th-login__points">
+        <li><i class="el-icon-menu"></i><span>主流模型服务统一目录，按分类快速查找</span></li>
+        <li><i class="el-icon-s-flag"></i><span>限量额度包限时抢购，库存实时同步</span></li>
+        <li><i class="el-icon-mobile-phone"></i><span>手机号验证码快捷登录，未注册自动创建账户</span></li>
+      </ul>
+    </aside>
+
+    <!-- 登录表单 -->
+    <div class="th-login__form">
+      <div class="th-login__title">登录 TokenHub</div>
+      <div class="th-login__subtitle">使用手机号验证码登录，未注册的手机号将自动创建账户</div>
+
+      <div class="th-login__field">
+        <el-input
+          v-model.trim="form.phone"
+          placeholder="请输入手机号"
+          maxlength="11"
+          clearable
+          @keyup.enter.native="login">
+          <i slot="prefix" class="el-input__icon el-icon-mobile-phone"></i>
+        </el-input>
+      </div>
+
+      <div class="th-login__field th-login__row">
+        <el-input
+          v-model.trim="form.code"
+          placeholder="请输入 6 位验证码"
+          maxlength="6"
+          @keyup.enter.native="login">
+          <i slot="prefix" class="el-input__icon el-icon-lock"></i>
+        </el-input>
+        <el-button :disabled="countdown > 0 || sending" :loading="sending" @click="sendCode">
+          {{ countdown > 0 ? countdown + " 秒后重发" : "获取验证码" }}
+        </el-button>
+      </div>
+
+      <div class="th-tiny" style="margin-top: 8px; color: var(--th-text-3)">
+        开发环境未接入短信服务，验证码会输出在后端日志中
+      </div>
+
+      <div class="th-login__agree">
+        <el-checkbox v-model="agree">
+          我已阅读并同意《TokenHub 用户服务协议》与《隐私政策》
+        </el-checkbox>
+      </div>
+
+      <el-button
+        type="primary"
+        class="th-login__submit"
+        :loading="loading"
+        @click="login">
+        登 录
+      </el-button>
+
+      <div class="th-login__foot">
+        TokenHub · AI Model API Platform<br>
+        登录即代表你同意平台的服务条款与隐私政策
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script>
+  const api = window.TokenHubApi;
+
+  new Vue({
+    el: "#app",
+    data: function () {
+      return {
+        form: { phone: "", code: "" },
+        agree: true,
+        loading: false,
+        sending: false,
+        countdown: 0,
+        timer: null
+      };
+    },
+    beforeDestroy: function () {
+      if (this.timer) clearInterval(this.timer);
+    },
+    methods: {
+      validatePhone: function () {
+        if (!/^1[3-9]\d{9}$/.test(this.form.phone)) {
+          this.$message.error("请输入正确的手机号");
+          return false;
+        }
+        return true;
+      },
+
+      sendCode: function () {
+        if (this.countdown > 0 || this.sending) return;
+        if (!this.validatePhone()) return;
+
+        var self = this;
+        this.sending = true;
+        api.sendCode(this.form.phone)
+          .then(function () {
+            self.$message.success("验证码已生成，请查看后端日志");
+            self.startCountdown();
+          })
+          .catch(function (err) {
+            self.$message.error((err && err.message) || "验证码发送失败，请稍后重试");
+          })
+          .then(function () {
+            self.sending = false;
+          });
+      },
+
+      startCountdown: function () {
+        var self = this;
+        this.countdown = 60;
+        if (this.timer) clearInterval(this.timer);
+        this.timer = setInterval(function () {
+          self.countdown -= 1;
+          if (self.countdown <= 0) {
+            clearInterval(self.timer);
+            self.timer = null;
+          }
+        }, 1000);
+      },
+
+      login: function () {
+        if (this.loading) return;
+        if (!this.validatePhone()) return;
+        if (!this.form.code) {
+          this.$message.error("请输入验证码");
+          return;
+        }
+        if (!this.agree) {
+          this.$message.error("请先阅读并同意用户协议");
+          return;
+        }
+
+        var self = this;
+        this.loading = true;
+        api.login({ phone: this.form.phone, code: this.form.code })
+          .then(function (token) {
+            if (!token) throw new Error("登录失败，请重试");
+            // 登录页不加载 layout.js，参数解析统一走 api.js 的 TokenHubUtil
+            var redirect = window.TokenHubUtil.param("redirect");
+            if (!redirect || redirect.indexOf("login.html") > -1) {
+              redirect = "/index.html";
+            }
+            sessionStorage.setItem("token", token);
+            window.location.replace(redirect);
+          })
+          .catch(function (err) {
+            self.$message.error((err && err.message) || "登录失败，请稍后重试");
+          })
+          .then(function () {
+            self.loading = false;
+          });
+      }
+    }
+  });
+</script>
+</body>
+</html>

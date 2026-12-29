@@ -1,0 +1,23 @@
+# Optional Ingress manifest for clusters with an Ingress Controller (e.g. ingress-nginx).
+# Local Kind / Docker Desktop works out of the box via NodePort http://localhost:30088
+# without requiring an Ingress Controller.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tokenhub-ingress
+  namespace: tokenhub
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "10m"
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: tokenhub.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tokenhub-web
+                port:
+                  number: 80

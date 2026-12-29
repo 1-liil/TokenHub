@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>额度账户 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-app" v-cloak>
+  <th-sidebar active="account"></th-sidebar>
+
+  <div class="th-main">
+    <th-topbar title="额度账户" desc="账户额度余额与流水明细">
+      <el-button size="small" style="margin-left: 0" @click="go('/orders.html')">订单管理</el-button>
+      <el-button size="small" type="primary" style="margin-left: 0" @click="go('/models.html')">购买额度</el-button>
+    </th-topbar>
+
+    <div class="th-content">
+
+      <div class="th-grid th-grid--sidebar">
+
+        <!-- 余额 -->
+        <div class="th-card">
+          <div class="th-card__head">
+            <div class="th-card__title">账户余额</div>
+            <span class="th-tag-note" v-if="accountsNotConnected">接口未接入</span>
+          </div>
+          <div class="th-card__body" v-loading="accountsLoading">
+            <p v-if="accountsError" role="alert">{{ accountsError }}</p>
+            <p v-else-if="!accountsLoading && !accountsNotConnected && !accounts.length" class="th-tiny th-muted">暂无已开通的模型额度账户。</p>
+            <el-select v-if="accounts.length" v-model="modelId" size="small" aria-label="选择额度账户模型" @change="changeModel">
+              <el-option v-for="row in accounts" :key="row.modelId" :label="modelLabel(row)" :value="row.modelId"></el-option>
+            </el-select>
+            <div class="th-tiny th-muted th-mt-16">可用额度</div>
+            <div style="display: flex; align-items: baseline; gap: 8px; margin-top: 8px">
+              <span class="th-stat__value" :class="{ 'is-empty': !account }" style="margin-top: 0; overflow-wrap: anywhere">{{ tokens(account && account.balance) }}</span>
+              <span class="th-tiny th-muted">Tokens</span>
+            </div>
+
+            <div class="th-divider"></div>
+
+            <div class="th-kv">
+              <div class="th-kv__k">冻结额度</div>
+              <div class="th-kv__v">{{ tokens(account && account.frozen) }}</div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">累计充值</div>
+              <div class="th-kv__v"><span class="th-tag-note">接口未接入</span></div>
+            </div>
+            <div class="th-kv">
+              <div class="th-kv__k">累计消耗</div>
+              <div class="th-kv__v"><span class="th-tag-note">接口未接入</span></div>
+            </div>
+
+            <div class="th-mt-16">
+              <el-button type="primary" style="margin-left: 0" @click="go('/models.html')">购买额度包</el-button>
+              <el-button style="margin-left: 8px" @click="go('/orders.html')">查看订单</el-button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 说明 -->
+        <div>
+          <div class="th-card">
+            <div class="th-card__head">
+              <div class="th-card__title">额度说明</div>
+            </div>
+            <div class="th-card__body">
+              <div class="th-kv">
+                <div class="th-kv__k">额度来源</div>
+                <div class="th-kv__v">额度包模拟结算</div>
+              </div>
+              <div class="th-kv">
+                <div class="th-kv__k">扣减方式</div>
+                <div class="th-kv__v">按 API 调用量扣减</div>
+              </div>
+              <div class="th-kv">
+                <div class="th-kv__k">有效期</div>
+                <div class="th-kv__v">以额度包规则为准</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="th-card th-mt-16">
+            <div class="th-card__head">
+              <div class="th-card__title">快捷入口</div>
+            </div>
+            <div class="th-card__body">
+              <div class="th-grid th-grid--2" style="gap: 10px">
+                <el-button size="small" style="margin-left: 0" @click="go('/models.html')">模型广场</el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/seckill.html')">限量抢购</el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/orders.html')">订单管理</el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/profile.html')">个人中心</el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- 流水 -->
+      <div class="th-card th-mt-16">
+        <div class="th-card__head">
+          <div class="th-card__title">额度流水</div>
+          <span class="th-tag-note" v-if="transactionsNotConnected">接口未接入</span>
+          <span v-else-if="account" class="th-tiny th-muted">{{ modelLabel(account) }}</span>
+        </div>
+        <div class="th-card__body" style="padding: 0" v-loading="transactionsLoading">
+          <el-table :data="transactions" row-key="id" style="width: 100%">
+            <el-table-column prop="createdAt" label="时间" width="165">
+              <template slot-scope="scope">{{ date(scope.row.createdAt) }}</template>
+            </el-table-column>
+            <el-table-column label="模型" min-width="140"><template slot-scope="scope">{{ transactionModel(scope.row.modelId) }}</template></el-table-column>
+            <el-table-column label="类型" min-width="135"><template slot-scope="scope">{{ scope.row.businessType === 'MOCK_ORDER_GRANT' ? '模拟结算发放' : scope.row.businessType }}</template></el-table-column>
+            <el-table-column label="变动" min-width="155"><template slot-scope="scope">{{ tokenDelta(scope.row.delta) }}</template></el-table-column>
+            <el-table-column label="变动前余额" min-width="170"><template slot-scope="scope">{{ tokens(scope.row.beforeBalance) }}</template></el-table-column>
+            <el-table-column label="变动后余额" min-width="170"><template slot-scope="scope">{{ tokens(scope.row.afterBalance) }}</template></el-table-column>
+            <el-table-column prop="orderId" label="关联订单" min-width="175"></el-table-column>
+            <template slot="empty">
+              <th-empty
+                icon="el-icon-s-finance"
+                :title="transactionsError ? '流水查询暂不可用' : '暂无额度流水'"
+                :desc="transactionsError || (transactionsNotConnected ? '额度流水接口未接入' : '尚未产生额度变动')">
+              </th-empty>
+            </template>
+          </el-table>
+          <el-pagination v-if="total > size" class="th-mt-16" :current-page="page" :page-size="size" :page-count="Math.min(10000, Math.ceil(total / size))" layout="prev, pager, next" @current-change="loadTransactions"></el-pagination>
+        </div>
+      </div>
+
+      <div class="th-mt-16">
+        <th-notice>
+          余额与流水按所选模型展示，不同模型的额度不能混用。模拟结算仅发放测试额度，不涉及真实资金；API 调用统计尚未接入。
+        </th-notice>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script src="./js/layout.js"></script>
+<script>
+  const api = window.TokenHubApi;
+  const THU = window.TokenHubUtil;
+
+  new Vue({
+    el: "#app",
+    data: function () {
+      return {
+        accounts: [], modelId: '', accountsLoading: false, accountsNotConnected: false, accountsError: '',
+        transactions: [], transactionsLoading: false, transactionsNotConnected: false, transactionsError: '',
+        page: 1, size: 20, total: 0, transactionRequest: 0
+      };
+    },
+    computed: {
+      account: function () {
+        var modelId = this.modelId;
+        return this.accounts.find(function (row) { return row.modelId === modelId; });
+      }
+    },
+    created: function () {
+      if (!window.TokenHub.guard()) return;
+      this.loadAccounts();
+    },
+    methods: {
+      date: THU.date, tokens: THU.tokens,
+      modelLabel: function (row) {
+        return row.modelName || row.modelKey || '模型 ' + row.modelId;
+      },
+      transactionModel: function (modelId) {
+        var row = this.accounts.find(function (item) { return item.modelId === modelId; });
+        return row ? this.modelLabel(row) : modelId;
+      },
+      tokenDelta: function (delta) {
+        var text = this.tokens(delta);
+        return /^[1-9]/.test(text) ? '+' + text : text;
+      },
+      loadAccounts: function () {
+        var vm = this;
+        this.accountsLoading = true;
+        api.listAccounts().then(function (rows) {
+          vm.accounts = rows;
+          var requestedModel = THU.param('modelId');
+          var selected = rows.find(function (row) { return row.modelId === requestedModel; }) || rows[0];
+          vm.modelId = selected ? selected.modelId : '';
+        }).catch(function (err) {
+          if (err.unimplemented) vm.accountsNotConnected = true;
+          else vm.accountsError = err.message;
+        }).then(function () {
+          vm.accountsLoading = false;
+          vm.loadTransactions(1);
+        });
+      },
+      changeModel: function () {
+        this.total = 0;
+        this.loadTransactions(1);
+      },
+      loadTransactions: function (page) {
+        if (!this.modelId && this.accountsLoading) return;
+        var vm = this;
+        var request = ++this.transactionRequest;
+        this.page = page;
+        this.transactions = [];
+        this.transactionsLoading = true;
+        this.transactionsError = '';
+        api.listTransactions(this.modelId, page, this.size).then(function (data) {
+          if (request !== vm.transactionRequest) return;
+          vm.transactions = data.items;
+          vm.total = data.total;
+          vm.transactionsNotConnected = false;
+        }).catch(function (err) {
+          if (request !== vm.transactionRequest) return;
+          vm.total = 0;
+          if (err.unimplemented) vm.transactionsNotConnected = true;
+          else vm.transactionsError = err.message;
+        }).then(function () {
+          if (request === vm.transactionRequest) vm.transactionsLoading = false;
+        });
+      },
+
+      go: function (path) {
+        window.location.href = path;
+      }
+    }
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+HELP.md
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+### STS ###
+.apt_generated
+.classpath
+.factorypath
+.project
+.settings
+.springBeans
+.sts4-cache
+
+### IntelliJ IDEA ###
+.idea
+*.iws
+*.iml
+*.ipr
+
+### NetBeans ###
+/nbproject/private/
+/nbbuild/
+/dist/
+/nbdist/
+/.nb-gradle/
+build/
+!**/src/main/**/build/
+!**/src/test/**/build/
+
+### VS Code ###
+.vscode/
+
+# Local credentials, historical dumps and test artifacts
+/src/main/resources/application.yaml
+/src/main/resources/application-*.yaml
+/src/main/resources/application-*.yml
+/src/main/resources/application-*.properties
+/src/main/resources/application-*.local.*
+
+/config/
+.env*
+*.local.*
+*.log
+*.dump
+*.bak
+/backup/
+/.workbuddy-ai/
+
+# Exception: acceptance evidence IS committed on purpose.
+#   It is small (~130 KB/run), contains no credentials (passwords arrive via env
+#   vars only) and is the only proof that a given result was produced in a given
+#   environment. Key numbers are also summarised in wiki/CHANGELOG.md, but the raw
+#   logs are what let someone re-check a claim months later.
+!/src/test/evidence/**/*.log

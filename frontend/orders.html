@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>订单管理 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-app" v-cloak>
+  <th-sidebar active="orders"></th-sidebar>
+  <main class="th-main">
+    <th-topbar title="订单管理" desc="当前账号的已落库订单">
+      <el-button size="small" :loading="loading" @click="load()">刷新</el-button>
+    </th-topbar>
+    <div class="th-content">
+      <th-notice v-if="receipt" class="th-mt-16">
+        本浏览器最近一次受理编号：{{ receipt.id }}。本地记录不代表已落库。
+        <el-button size="small" type="text" :loading="checking" @click="checkReceipt">查服务端状态</el-button>
+        <span v-if="receiptState">{{ receiptState }}</span>
+      </th-notice>
+      <th-notice class="th-mt-16" v-if="settlement || hasEligibleOrders">
+        {{ settlement ? '模拟结算已完成，仅发放额度，未扣除真实资金。' : '模拟支付仅用于测试额度发放，不涉及真实资金。' }}
+      </th-notice>
+      <div v-if="settlement" class="th-card th-mt-16" role="status">
+        <div class="th-card__head"><div class="th-card__title">模拟结算回执</div></div>
+        <div class="th-card__body">
+          <p>订单编号：{{ settlement.orderId }} · 模拟金额：{{ money(settlement.amountCents) }}</p>
+          <p>模型编号：{{ settlement.modelId }} · 发放额度：{{ tokens(settlement.tokenCount) }} Token</p>
+          <p>结算后余额：{{ tokens(settlement.balanceAfter) }} Token · 模拟结算时间：{{ date(settlement.settledAt) }}</p>
+          <el-button size="small" type="text" @click="openAccount">查看额度账户</el-button>
+        </div>
+      </div>
+      <div class="th-card th-mt-16">
+        <div class="th-card__head"><div class="th-card__title">订单列表</div></div>
+        <div class="th-card__body" v-loading="loading">
+          <p v-if="error" role="alert">{{ error }}</p>
+          <el-table :data="orders" style="width:100%" :empty-text="error ? '订单查询暂不可用' : '暂无已落库订单'">
+            <el-table-column prop="orderId" label="订单编号" min-width="180"></el-table-column>
+            <el-table-column prop="packageName" label="额度套餐" min-width="150"></el-table-column>
+            <el-table-column label="Token 数量" min-width="150"><template slot-scope="scope">{{ tokens(scope.row.tokenCount) }}</template></el-table-column>
+            <el-table-column label="金额" width="110"><template slot-scope="scope">{{ money(scope.row.amountCents) }}</template></el-table-column>
+            <el-table-column label="下单时间" min-width="165"><template slot-scope="scope">{{ date(scope.row.createTime) }}</template></el-table-column>
+            <el-table-column label="订单状态" width="110"><template slot-scope="scope">{{ label(scope.row.orderStatus) }}</template></el-table-column>
+            <el-table-column label="操作" width="145">
+              <template slot-scope="scope">
+                <el-button type="text" @click="openDetail(scope.row.orderId)">详情</el-button>
+                <el-button v-if="canMockPay(scope.row)" type="text" :loading="payingId === scope.row.orderId" :disabled="!!payingId" @click="mockPay(scope.row)">模拟支付</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-pagination class="th-mt-16" v-if="total > size" :current-page="page" :page-size="size" :total="total" layout="prev, pager, next" @current-change="load"></el-pagination>
+        </div>
+      </div>
+    </div>
+    <el-dialog title="订单详情" :visible.sync="detailOpen" width="520px">
+      <div v-loading="detailLoading">
+        <p v-if="detailError" role="alert">{{ detailError }}</p>
+        <div v-if="detail">
+          <p>订单编号：{{ detail.orderId }}</p><p>套餐：{{ detail.packageName || '--' }}</p>
+          <p>金额：{{ money(detail.amountCents) }}</p><p>时间：{{ date(detail.createTime) }}</p>
+          <p>订单状态：{{ label(detail.orderStatus) }}</p>
+          <p>Token 数量：{{ detail.tokenCount == null ? '未记录' : tokens(detail.tokenCount) }}</p>
+          <p v-if="detail.modelKey">适用模型：{{ detail.providerCode }}/{{ detail.modelKey }}</p>
+          <p v-if="detail.activityTitle || detail.activityId">
+            活动：{{ detail.activityTitle || '--' }}<span v-if="detail.activityId"> · 编号 {{ detail.activityId }}</span><span v-if="detail.activityVersion"> · 版本 {{ detail.activityVersion }}</span>
+          </p>
+          <el-button v-if="canMockPay(detail)" type="primary" :loading="payingId === detail.orderId" :disabled="!!payingId" @click="mockPay(detail)">模拟支付</el-button>
+        </div>
+      </div>
+    </el-dialog>
+  </main>
+</div>
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script src="./js/layout.js"></script>
+<script>
+  const api = window.TokenHubApi;
+  const THU = window.TokenHubUtil;
+  new Vue({
+    el: '#app',
+    data: function () {
+      var receipt = THU.readLastOrder();
+      return { orders: [], total: 0, page: 1, size: 20, loading: false, error: '',
+        receipt: receipt && typeof receipt.id === 'string' ? receipt : null, receiptState: '', checking: false,
+        detail: null, detailOpen: false, detailLoading: false, detailError: '',
+        payingId: '', settlement: null, listRequest: 0 };
+    },
+    computed: {
+      hasEligibleOrders: function () { return this.orders.some(this.canMockPay); }
+    },
+    created: function () { if (window.TokenHub.guard()) this.load(); },
+    methods: {
+      money: THU.money, date: THU.date, label: THU.orderStatusText, tokens: THU.tokens,
+      canMockPay: function (row) {
+        return row.mockPayEligible === true && row.orderStatus === 'UNPAID';
+      },
+      load: function (page) {
+        var vm = this;
+        var request = ++this.listRequest;
+        this.page = page || this.page;
+        this.loading = true;
+        this.error = '';
+        return api.listOrders(this.page, this.size).then(function (data) {
+          if (request !== vm.listRequest) return;
+          vm.orders = data.items;
+          vm.total = data.total;
+        }).catch(function (e) {
+          if (request !== vm.listRequest) return;
+          vm.orders = [];
+          vm.total = 0;
+          vm.error = e.message;
+        }).then(function () { if (request === vm.listRequest) vm.loading = false; });
+      },
+      mockPay: function (row) {
+        if (this.payingId || !this.canMockPay(row)) return;
+        var vm = this;
+        var id = row.orderId;
+        this.payingId = id;
+        this.$confirm('仅模拟发放该订单的模型额度，不会扣除真实资金。', '确认模拟支付', {
+          confirmButtonText: '确认模拟支付', cancelButtonText: '取消'
+        }).then(function () {
+          return api.mockPayOrder(id).then(function (data) {
+            if (data.status !== 'MOCK_SETTLED') throw new Error('未确认模拟结算，请刷新订单查看');
+            vm.settlement = data;
+            vm.orders.forEach(function (order) {
+              if (order.orderId === id) {
+                order.orderStatus = data.status;
+                order.mockPayEligible = false;
+              }
+            });
+            if (vm.detail && vm.detail.orderId === id) vm.detailOpen = false;
+            if (vm.receipt && vm.receipt.id === id) vm.receiptState = vm.label(data.status);
+            return vm.load();
+          }).catch(function (err) { window.TokenHub.toast(vm, err); });
+        }, function () {}).then(function () { vm.payingId = ''; });
+      },
+      openAccount: function () {
+        window.location.href = '/account.html?modelId=' + encodeURIComponent(this.settlement.modelId);
+      },
+      openDetail: function (id) {
+        var vm = this;
+        this.detailOpen = true;
+        this.detail = null;
+        this.detailLoading = true;
+        this.detailError = '';
+        api.getOrder(id).then(function (data) { vm.detail = data; })
+          .catch(function (e) { vm.detailError = e.message; })
+          .then(function () { vm.detailLoading = false; });
+      },
+      checkReceipt: function () {
+        var vm = this;
+        this.checking = true;
+        api.getOrderStatus(this.receipt.id).then(function (data) {
+          vm.receiptState = vm.label(data.order && data.order.orderStatus === 'MOCK_SETTLED' ? data.order.orderStatus : data.status);
+          if (data.status === 'CREATED') vm.load(1);
+        }).catch(function () { vm.receiptState = '服务端未确认该订单状态'; })
+          .then(function () { vm.checking = false; });
+      }
+    }
+  });
+</script>
+</body>
+</html>

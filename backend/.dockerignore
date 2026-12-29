@@ -1,0 +1,15 @@
+.git
+.gitignore
+.gitattributes
+.idea
+*.iml
+target
+docs
+wiki
+scripts
+src/test
+*.log
+*.md
+.env*
+Dockerfile
+.dockerignore

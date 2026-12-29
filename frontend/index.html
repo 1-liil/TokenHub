@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>控制台 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-app" v-cloak>
+  <th-sidebar active="dashboard"></th-sidebar>
+
+  <div class="th-main">
+    <th-topbar title="控制台" desc="账户额度与订单总览">
+      <el-button size="small" style="margin-left: 0" @click="go('/models.html')">模型广场</el-button>
+      <el-button size="small" type="primary" style="margin-left: 0" @click="go('/account.html')">额度账户</el-button>
+    </th-topbar>
+
+    <div class="th-content">
+
+      <!-- 欢迎区 -->
+      <div class="th-card" style="padding: 20px 24px">
+        <div class="th-between">
+          <div>
+            <div style="font-size: 18px; font-weight: 600; letter-spacing: -0.2px">
+              你好，{{ user.nickName || "TokenHub 用户" }}
+            </div>
+            <div class="th-muted th-tiny" style="margin-top: 6px">
+              欢迎回到 TokenHub，这里汇总你的额度、订单与账户信息。
+            </div>
+          </div>
+          <span class="th-tag-live" v-if="user && user.id">已登录</span>
+        </div>
+      </div>
+
+      <!-- 额度与订单概览 -->
+      <div class="th-grid th-grid--4 th-mt-16">
+        <div class="th-card th-stat" v-for="item in stats" :key="item.label">
+          <div class="th-stat__label">
+            {{ item.label }}
+            <span class="th-tag-note" v-if="item.note">{{ item.note }}</span>
+          </div>
+          <div class="th-stat__value">{{ item.value === null ? '--' : item.value }}</div>
+          <div class="th-stat__foot">{{ item.foot }}</div>
+        </div>
+      </div>
+
+      <!-- 最近订单 + 账户信息 -->
+      <div class="th-grid th-grid--sidebar th-mt-16">
+
+        <div class="th-card">
+          <div class="th-card__head">
+            <div class="th-card__title">最近订单</div>
+            <span class="th-link th-tiny" @click="go('/orders.html')">查看全部</span>
+          </div>
+          <div class="th-card__body" style="padding: 0">
+            <el-table :data="orders" style="width: 100%">
+              <el-table-column prop="id" label="订单编号" min-width="170"></el-table-column>
+              <el-table-column prop="packageName" label="额度套餐" min-width="130"></el-table-column>
+              <el-table-column prop="amount" label="金额" width="100"></el-table-column>
+              <el-table-column prop="createTime" label="下单时间" width="150"></el-table-column>
+              <el-table-column prop="status" label="状态" width="100"></el-table-column>
+              <template slot="empty">
+                <th-empty
+                  icon="el-icon-s-order"
+                  title="暂无订单数据"
+                  :desc="orderError ? '订单查询暂不可用' : '暂无已落库订单'">
+                </th-empty>
+              </template>
+            </el-table>
+          </div>
+        </div>
+
+        <div>
+          <div class="th-card">
+            <div class="th-card__head">
+              <div class="th-card__title">账户信息</div>
+              <span class="th-link th-tiny" @click="go('/profile.html')">个人中心</span>
+            </div>
+            <div class="th-card__body">
+              <div class="th-row th-gap-12">
+                <img class="th-avatar" style="width: 44px; height: 44px" :src="avatar" alt="">
+                <div style="min-width: 0">
+                  <div style="font-weight: 600">{{ user.nickName || "--" }}</div>
+                  <div class="th-tiny th-muted">TokenHub 账户</div>
+                </div>
+              </div>
+              <div class="th-divider"></div>
+              <div class="th-kv">
+                <div class="th-kv__k">用户 ID</div>
+                <div class="th-kv__v">{{ user.id || "--" }}</div>
+              </div>
+              <div class="th-kv">
+                <div class="th-kv__k">登录方式</div>
+                <div class="th-kv__v">手机验证码</div>
+              </div>
+              <div class="th-kv">
+                <div class="th-kv__k">账号状态</div>
+                <div class="th-kv__v"><span class="th-tag-live">正常</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="th-card th-mt-16">
+            <div class="th-card__head">
+              <div class="th-card__title">快捷入口</div>
+            </div>
+            <div class="th-card__body">
+              <div class="th-grid th-grid--2" style="gap: 10px">
+                <el-button size="small" style="margin-left: 0" @click="go('/models.html')">
+                  <i class="el-icon-menu"></i> 模型广场
+                </el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/seckill.html')">
+                  <i class="el-icon-s-flag"></i> 限量抢购
+                </el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/orders.html')">
+                  <i class="el-icon-s-order"></i> 订单管理
+                </el-button>
+                <el-button size="small" style="margin-left: 0" @click="go('/account.html')">
+                  <i class="el-icon-s-finance"></i> 额度账户
+                </el-button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <div class="th-mt-16">
+        <th-notice>
+          累计订单仅统计当前账号已落库的订单。额度按模型分别管理，请到额度账户查看余额和流水。API 调用统计尚未接入。
+        </th-notice>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script src="./js/layout.js"></script>
+<script>
+  const api = window.TokenHubApi;
+
+  new Vue({
+    el: "#app",
+    data: function () {
+      return {
+        user: {},
+        orders: [],
+        orderTotal: null,
+        orderError: false,
+        accountTotal: null,
+        accountNote: ''
+      };
+    },
+    computed: {
+      avatar: function () {
+        return this.user.icon || window.TokenHub.defaultAvatar;
+      },
+      stats: function () {
+        return [
+          { label: "模型额度账户", value: this.accountTotal, note: this.accountNote, foot: "已开通账户数，额度按模型分别管理" },
+          { label: "本月消耗", value: null, note: "接口未接入", foot: "接入调用统计后展示" },
+          { label: "累计订单", value: this.orderTotal, note: this.orderError ? "查询暂不可用" : "", foot: "当前账号已落库订单" }
+        ];
+      }
+    },
+    created: function () {
+      if (!window.TokenHub.guard()) return;
+      this.loadUser();
+      var vm = this;
+      api.listAccounts().then(function (rows) {
+        vm.accountTotal = rows.length;
+      }).catch(function (err) {
+        vm.accountNote = err.unimplemented ? '接口未接入' : '查询暂不可用';
+      });
+      api.listOrders(1, 5).then(function (data) {
+        vm.orderTotal = data.total;
+        vm.orders = data.items.map(function (row) {
+          return { id: row.orderId, packageName: row.packageName, amount: window.TokenHubUtil.money(row.amountCents),
+            createTime: window.TokenHubUtil.date(row.createTime), status: window.TokenHubUtil.orderStatusText(row.orderStatus) };
+        });
+      }).catch(function () { vm.orderError = true; });
+    },
+    methods: {
+      loadUser: function () {
+        var self = this;
+        api.getUser()
+          .then(function (user) {
+            self.user = user || {};
+          })
+          .catch(function (err) {
+            window.TokenHub.toast(self, err);
+          });
+      },
+      go: function (path) {
+        window.location.href = path;
+      }
+    }
+  });
+</script>
+</body>
+</html>

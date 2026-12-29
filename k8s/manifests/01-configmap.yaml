@@ -1,0 +1,30 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tokenhub-config
+  namespace: tokenhub
+data:
+  SPRING_PROFILES_ACTIVE: "k8s"
+  SERVER_ADDRESS: "0.0.0.0"
+  SERVER_PORT: "8080"
+  # Cluster-internal DNS names of Kubernetes Services in the `tokenhub` namespace
+  TOKENHUB_DB_HOST: "mysql"
+  TOKENHUB_DB_PORT: "3306"
+  TOKENHUB_DB_NAME: "tokenhub"
+  TOKENHUB_REDIS_HOST: "redis"
+  TOKENHUB_REDIS_PORT: "6379"
+  TOKENHUB_MQ_HOST: "rabbitmq"
+  TOKENHUB_MQ_PORT: "5672"
+  TOKENHUB_MQ_VHOST: "tokenhub"
+  # Demo operator id seeded by tokenhub-v05-demo.sql (user 900001 / 19900000999)
+  TOKENHUB_ADMIN_USER_IDS: "900001"
+  # Enable mock payment settlement for local K8s demo / verification
+  TOKENHUB_ENABLE_MOCK: "true"
+  TOKENHUB_SETTLEMENT_MODE: "async"
+  # Transactional Outbox & order timeout tuning
+  TOKENHUB_OUTBOX_ENABLED: "true"
+  TOKENHUB_OUTBOX_POLL_MS: "1000"
+  TOKENHUB_OUTBOX_LEASE_SECONDS: "30"
+  TOKENHUB_OUTBOX_QUEUE_TYPE: "classic"
+  TOKENHUB_PAY_TIMEOUT_SECONDS: "900"
+  TOKENHUB_CLOSE_SCAN_ENABLED: "true"

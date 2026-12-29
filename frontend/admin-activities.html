@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>活动管理 · TokenHub</title>
+  <link rel="stylesheet" href="./css/element.css">
+  <link rel="stylesheet" href="./css/app.css">
+</head>
+<body>
+<div id="app" class="th-app" v-cloak>
+  <th-sidebar active="admin-activities"></th-sidebar>
+  <main class="th-main">
+    <th-topbar title="活动管理" desc="创建、发布、下架限量抢购活动（仅管理员）">
+      <el-button size="small" :loading="loading" @click="load()">刷新</el-button>
+    </th-topbar>
+    <div class="th-content">
+
+      <th-empty v-if="forbidden" icon="el-icon-lock" title="没有管理员权限"
+                desc="当前账号不在管理员白名单内，无法访问活动管理。"></th-empty>
+
+      <template v-else>
+        <th-notice class="th-mt-16">
+          活动状态一律以后端判定为准：未开始 → 抢购中 → 已售罄 / 已结束，下架后为已下架。
+          下架只把数据库状态置为 CLOSED，<strong>不会清空或重置 Redis 库存</strong>，已产生订单的活动库存保持原样。
+        </th-notice>
+
+        <!-- ------------------------------ 新建活动 ------------------------------ -->
+        <div class="th-card th-mt-16">
+          <div class="th-card__head"><div class="th-card__title">新建活动</div></div>
+          <div class="th-card__body">
+            <el-form :inline="true" size="small" label-width="88px">
+              <el-form-item label="模型">
+                <el-select v-model="form.modelId" placeholder="选择模型" style="width:220px" @change="onModelChange">
+                  <el-option v-for="m in models" :key="m.id" :label="m.name" :value="m.id"></el-option>
+                </el-select>
+              </el-form-item>
+              <el-form-item label="额度套餐">
+                <el-select v-model="form.packageId" placeholder="选择套餐" style="width:300px" :disabled="!form.modelId">
+                  <el-option v-for="k in packages" :key="k.id"
+                             :label="k.name + ' / ' + tokens(k.tokenCount) + ' Token'"
+                             :value="k.id"></el-option>
+                </el-select>
+              </el-form-item>
+              <el-form-item label="活动标题">
+                <el-input v-model="form.title" maxlength="150" placeholder="例如：文本模型体验活动 C" style="width:300px"></el-input>
+              </el-form-item>
+              <el-form-item label="价格(元)">
+                <el-input-number v-model="form.priceYuan" :min="0" :precision="2" :step="0.5" :controls="false" style="width:120px"></el-input-number>
+              </el-form-item>
+              <el-form-item label="库存">
+                <el-input-number v-model="form.stock" :min="1" :max="100000" :step="1" :controls="false" style="width:120px"></el-input-number>
+              </el-form-item>
+              <el-form-item label="开始时间">
+                <el-date-picker v-model="form.begin" type="datetime" placeholder="选择开始时间"
+                                value-format="yyyy-MM-dd HH:mm:ss" :picker-options="beginPicker" style="width:200px"></el-date-picker>
+              </el-form-item>
+              <el-form-item label="结束时间">
+                <el-date-picker v-model="form.end" type="datetime" placeholder="选择结束时间"
+                                value-format="yyyy-MM-dd HH:mm:ss" :picker-options="endPicker" style="width:200px"></el-date-picker>
+              </el-form-item>
+              <el-form-item>
+                <el-button type="primary" :loading="creating" @click="create">创建为草稿</el-button>
+                <el-button :loading="creating" @click="reset">重置</el-button>
+              </el-form-item>
+            </el-form>
+            <p v-if="formError" role="alert" class="th-muted">{{ formError }}</p>
+            <p class="th-muted">创建后状态为「草稿待发布」，发布时才会把库存快照写入 Redis。价格填 0 表示免费领取。</p>
+          </div>
+        </div>
+
+        <!-- ------------------------------ 活动列表 ------------------------------ -->
+        <div class="th-card th-mt-16">
+          <div class="th-card__head">
+            <div class="th-card__title">活动列表</div>
+            <span class="th-muted">共 {{ activities.length }} 条（含草稿与已下架）</span>
+          </div>
+          <div class="th-card__body" v-loading="loading">
+            <p v-if="error" role="alert">{{ error }}</p>
+            <el-table :data="activities" style="width:100%"
+                      :empty-text="error ? '活动列表暂不可用' : '暂无活动'">
+              <el-table-column prop="id" label="编号" width="70"></el-table-column>
+              <el-table-column prop="title" label="活动标题" min-width="200"></el-table-column>
+              <el-table-column label="模型 / 套餐" min-width="200">
+                <template slot-scope="scope">
+                  <div>{{ scope.row.modelKey || '--' }}</div>
+                  <div class="th-muted">{{ scope.row.packageName || '--' }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="价格" width="95">
+                <template slot-scope="scope">{{ money(scope.row.priceCents) }}</template>
+              </el-table-column>
+              <el-table-column label="库存" width="130">
+                <template slot-scope="scope">
+                  <span v-if="scope.row.stock == null">未初始化</span>
+                  <span v-else>{{ scope.row.stock }}</span>
+                  <div class="th-muted">数据库 {{ scope.row.dbStock }} / 初始 {{ scope.row.initialStock }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="时间窗口" min-width="200">
+                <template slot-scope="scope">
+                  <div>{{ date(scope.row.beginTime) }}</div>
+                  <div class="th-muted">至 {{ date(scope.row.endTime) }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="已产生订单" width="100">
+                <template slot-scope="scope">{{ scope.row.orderCount }}</template>
+              </el-table-column>
+              <el-table-column label="状态" width="110">
+                <template slot-scope="scope">
+                  <el-tag size="small" :type="tag(scope.row.state)">{{ text(scope.row.state) }}</el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="操作" width="170">
+                <template slot-scope="scope">
+                  <el-button v-if="scope.row.status === 'DRAFT'" type="text"
+                             :loading="busyId === scope.row.id" :disabled="!!busyId"
+                             @click="publish(scope.row)">发布</el-button>
+                  <el-button v-if="scope.row.status === 'PUBLISHED'" type="text"
+                             :loading="busyId === scope.row.id" :disabled="!!busyId"
+                             @click="offline(scope.row)">下架</el-button>
+                  <el-button v-if="scope.row.state === 'running'" type="text" @click="goSeckill">去抢购</el-button>
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+        </div>
+
+        <th-notice class="th-mt-16">
+          状态口径：草稿待发布（DRAFT，未写 Redis）、未开始、抢购中、已售罄、已结束、已下架（CLOSED）。
+          「已下架」为终态，不再出现在用户端活动列表，抢购接口返回「活动已下架」。
+        </th-notice>
+      </template>
+    </div>
+  </main>
+</div>
+<script src="./js/vue.js"></script>
+<script src="./js/axios.min.js"></script>
+<script src="./js/element.js"></script>
+<script src="./js/common.js"></script>
+<script src="./js/api.js"></script>
+<script src="./js/layout.js"></script>
+<script src="./js/catalog.js"></script>
+<script>
+  var THU = window.TokenHubUtil;
+
+  /** "yyyy-MM-dd HH:mm:ss" 按本地时区转成秒级时间戳，避免各浏览器解析差异 */
+  function toEpoch(text) {
+    if (!text) return null;
+    var t = new Date(String(text).replace(/-/g, '/')).getTime();
+    return isFinite(t) ? Math.floor(t / 1000) : null;
+  }
+
+  new Vue({
+    el: '#app',
+    data: function () {
+      return {
+        loading: false, forbidden: false, error: '',
+        activities: [], models: [], packages: [],
+        creating: false, formError: '', busyId: '',
+        form: { modelId: null, packageId: null, title: '', priceYuan: 11, stock: 10, begin: '', end: '' },
+        beginPicker: {},
+        endPicker: {}
+      };
+    },
+    created: function () {
+      if (!window.TokenHub.guard()) return;
+      // 默认时间窗口：现在起 5 分钟后开始，7 天后结束，便于直接演示
+      var now = Date.now();
+      this.form.begin = this.format(new Date(now + 5 * 60 * 1000));
+      this.form.end = this.format(new Date(now + 7 * 86400 * 1000));
+      this.load();
+      this.loadModels();
+    },
+    methods: {
+      money: THU.money, date: THU.date, tokens: THU.tokens,
+      text: THU.activityText, tag: THU.activityTag,
+
+      format: function (d) {
+        function p(n) { return n < 10 ? '0' + n : '' + n; }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' +
+               p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+      },
+
+      load: function () {
+        var vm = this;
+        this.loading = true;
+        this.error = '';
+        return window.TokenHubApi.listAdminActivities().then(function (rows) {
+          vm.forbidden = false;
+          vm.activities = rows || [];
+        }).catch(function (e) {
+          if (e.status === 403) { vm.forbidden = true; vm.activities = []; return; }
+          if (e.status === 401) { window.location.replace('/login.html'); return; }
+          vm.error = e.message;
+        }).then(function () { vm.loading = false; });
+      },
+
+      loadModels: function () {
+        var vm = this, all = [], page = 1;
+        function step() {
+          return window.TokenCatalog.models('', '', page).then(function (data) {
+            all = all.concat(data.items || []);
+            if (all.length < data.total && page < 10) { page++; return step(); }
+            vm.models = all;
+            if (all.length) { vm.form.modelId = all[0].id; vm.onModelChange(all[0].id); }
+          });
+        }
+        return step().catch(function (e) { vm.formError = e.message; });
+      },
+
+      onModelChange: function (modelId) {
+        var vm = this;
+        this.packages = [];
+        this.form.packageId = null;
+        if (!modelId) return;
+        return window.TokenCatalog.packages(modelId).then(function (list) {
+          vm.packages = list || [];
+          if (vm.packages.length) vm.form.packageId = vm.packages[0].id;
+        }).catch(function (e) { vm.formError = e.message; });
+      },
+
+      reset: function () {
+        var now = Date.now();
+        this.form.title = '';
+        this.form.priceYuan = 11;
+        this.form.stock = 10;
+        this.form.begin = this.format(new Date(now + 5 * 60 * 1000));
+        this.form.end = this.format(new Date(now + 7 * 86400 * 1000));
+        this.formError = '';
+      },
+
+      create: function () {
+        var vm = this;
+        var beginEpoch = toEpoch(this.form.begin);
+        var endEpoch = toEpoch(this.form.end);
+        var priceCents = Math.round(Number(this.form.priceYuan) * 100);
+        var msg = '';
+        if (!this.form.packageId) msg = '请先选择模型与额度套餐';
+        else if (!this.form.title.trim()) msg = '请填写活动标题';
+        else if (this.form.title.length > 150) msg = '活动标题不能超过 150 字';
+        else if (!isFinite(priceCents) || priceCents < 0) msg = '价格无效';
+        else if (!Number.isInteger(this.form.stock) || this.form.stock < 1) msg = '库存必须是大于 0 的整数';
+        else if (!beginEpoch || !endEpoch) msg = '请选择开始与结束时间';
+        else if (endEpoch <= beginEpoch) msg = '结束时间必须晚于开始时间';
+        else if (endEpoch <= Math.floor(Date.now() / 1000)) msg = '结束时间必须晚于当前时间';
+        if (msg) { this.formError = msg; return; }
+        this.formError = '';
+        this.creating = true;
+        window.TokenHubApi.createActivity({
+          packageId: this.form.packageId,
+          title: this.form.title.trim(),
+          priceCents: priceCents,
+          stock: this.form.stock,
+          beginEpoch: beginEpoch,
+          endEpoch: endEpoch
+        }).then(function (id) {
+          return vm.load().then(function () {
+            return vm.$confirm('活动 ' + id + ' 已创建为草稿。立即发布并写入 Redis 库存？', '创建成功', {
+              confirmButtonText: '立即发布', cancelButtonText: '稍后发布'
+            }).then(function () { return vm.publish({ id: id, title: vm.form.title }); }, function () {});
+          });
+        }).catch(function (e) { vm.formError = e.message; })
+          .then(function () { vm.creating = false; });
+      },
+
+      publish: function (row) {
+        var vm = this;
+        this.busyId = row.id;
+        return window.TokenHubApi.publishActivity(row.id).then(function () {
+          vm.$message.success('活动 ' + row.id + ' 已发布');
+          return vm.load();
+        }).catch(function (e) { window.TokenHub.toast(vm, e); })
+          .then(function () { vm.busyId = ''; });
+      },
+
+      offline: function (row) {
+        var vm = this;
+        var tip = row.orderCount > 0
+          ? '该活动已产生 ' + row.orderCount + ' 笔订单，下架不会重置或清空库存，Redis 库存保持不变。确认下架？'
+          : '下架后活动不再出现在用户端列表，Redis 库存保持不变。确认下架？';
+        this.$confirm(tip, '确认下架活动 ' + row.id, {
+          confirmButtonText: '确认下架', cancelButtonText: '取消', type: 'warning'
+        }).then(function () {
+          vm.busyId = row.id;
+          return window.TokenHubApi.offlineActivity(row.id).then(function () {
+            vm.$message.success('活动 ' + row.id + ' 已下架');
+            return vm.load();
+          }).catch(function (e) { window.TokenHub.toast(vm, e); })
+            .then(function () { vm.busyId = ''; });
+        }, function () {});
+      },
+
+      goSeckill: function () { window.location.href = '/seckill.html'; }
+    }
+  });
+</script>
+</body>
+</html>

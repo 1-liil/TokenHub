@@ -1,0 +1,37 @@
+# Horizontal Pod Autoscaler for sustained traffic growth.
+# Note: Requires metrics-server in the cluster to populate CPU utilization.
+# Interview / design note: HPA reacts in ~30-90s (metric scrape + Pod boot + JVM warm-up),
+# so it handles steady traffic ramps rather than sub-second seckill spikes; seckill events
+# should still pre-scale replicas ahead of time and rely on Redis/Lua + rate limiting.
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: tokenhub-backend-hpa
+  namespace: tokenhub
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: tokenhub-backend
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 15
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30
+    scaleDown:
+      stabilizationWindowSeconds: 120
+      policies:
+        - type: Pods
+          value: 1
+          periodSeconds: 60

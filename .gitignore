@@ -1,0 +1,27 @@
+# Build outputs
+target/
+*.jar
+*.war
+*.ear
+*.class
+
+# Secrets & local env
+.env
+.env.*
+!.env.example
+
+# Test evidence, runtime logs & caches
+**/src/test/evidence/
+**/__pycache__/
+*.pyc
+*.log
+logs/
+run/
+temp/
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

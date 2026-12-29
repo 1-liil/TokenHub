@@ -1,0 +1,146 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tokenhub-backend
+  namespace: tokenhub
+  labels:
+    app: tokenhub-backend
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 8080
+      targetPort: 8080
+  selector:
+    app: tokenhub-backend
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tokenhub-backend
+  namespace: tokenhub
+  labels:
+    app: tokenhub-backend
+spec:
+  replicas: 2
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Zero-downtime rollout: always bring a new healthy Pod up before terminating an old one
+      maxUnavailable: 0
+      maxSurge: 1
+  selector:
+    matchLabels:
+      app: tokenhub-backend
+  template:
+    metadata:
+      labels:
+        app: tokenhub-backend
+    spec:
+      # Allow preStop (8s) + Spring Boot graceful shutdown (up to 20s) + margin before SIGKILL
+      terminationGracePeriodSeconds: 35
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+      affinity:
+        podAntiAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              podAffinityTerm:
+                labelSelector:
+                  matchLabels:
+                    app: tokenhub-backend
+                topologyKey: kubernetes.io/hostname
+      initContainers:
+        # Wait for MySQL and Redis before starting JVM.
+        # Deliberately does NOT block on RabbitMQ: with Transactional Outbox, payments still
+        # commit to MySQL while RabbitMQ is unavailable and drain automatically when it returns.
+        - name: wait-for-mysql
+          image: redis:7.2-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until nc -z mysql 3306; do
+                echo "waiting for mysql:3306..."
+                sleep 2
+              done
+        - name: wait-for-redis
+          image: redis:7.2-alpine
+          imagePullPolicy: IfNotPresent
+          command:
+            - sh
+            - -c
+            - |
+              until redis-cli -h redis -p 6379 ping | grep -q PONG; do
+                echo "waiting for redis:6379..."
+                sleep 2
+              done
+      containers:
+        - name: backend
+          image: tokenhub-backend:v0.8.1
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - configMapRef:
+                name: tokenhub-config
+            - secretRef:
+                name: tokenhub-secret
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          resources:
+            requests:
+              cpu: "250m"
+              memory: "512Mi"
+            limits:
+              cpu: "1000m"
+              # Matched with -XX:MaxRAMPercentage=75.0 (~576Mi max heap, ~192Mi off-heap headroom)
+              memory: "768Mi"
+          lifecycle:
+            preStop:
+              exec:
+                # Delay SIGTERM so EndpointSlice / kube-proxy / Nginx finish draining new traffic
+                # to this Pod before Spring Boot stops accepting connections.
+                command: ["sh", "-c", "sleep 8"]
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 24
+          readinessProbe:
+            # Checks readinessState + db + redis (excludes rabbit by design)
+            httpGet:
+              path: /actuator/health/readiness
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            # Checks livenessState ONLY (never DB/Redis) to avoid cascading restart storms
+            httpGet:
+              path: /actuator/health/liveness
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: tokenhub-backend-pdb
+  namespace: tokenhub
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app: tokenhub-backend
